@@ -241,8 +241,15 @@ $('#tol').oninput=e=>{S.tol=+e.target.value;$('#tv').textContent=S.tol+'px';stro
 $('#fit').onchange=e=>{S.fit=e.target.checked;draw()};
 $('#grid').onchange=e=>{S.grid=e.target.checked;draw()};
 $('#ctr').onchange=e=>{S.center=e.target.checked;render()};
-$('#cfm').onchange=e=>{S.plain=e.target.value=='p';if(!$('#combbox').hidden)combine();if(imageEquation){$('#imagetxt').value=cf(imageEquation);$('#imageinfo').textContent=`· ${$('#imagetxt').value.length.toLocaleString()} characters`}toast(S.plain?'Copying plain text':'Copying Desmos LaTeX')};
+$('#cfm').onchange=e=>{S.plain=e.target.value=='p';if(!$('#combbox').hidden)combine();if(imageEquation){$('#imagetxt').value=cfImage(imageEquation);$('#imageinfo').textContent=`· ${$('#imagetxt').value.length.toLocaleString()} characters`}toast(S.plain?'Copying plain text':'Copying Desmos LaTeX')};
 const imageGrid=128;
+const cfImage=t=>{
+ if(S.plain)return t;
+ const list=t.match(/\{\d+(?:,\d+)*\}/);
+ let out=ltx(t);
+ if(list)out=out.replace(ltx(list[0]),`\\left[${list[0].slice(1,-1)}\\right]`);
+ return out
+};
 function imageExpression(img){
  const c=document.createElement('canvas');c.width=c.height=imageGrid;const x=c.getContext('2d');
  x.fillStyle='#fff';x.fillRect(0,0,imageGrid,imageGrid);
@@ -269,13 +276,13 @@ $('#imagefile').onchange=()=>{
  activeImage=null;imageEquation='';$('#imagetxt').value='';$('#imageinfo').textContent='· Processing…';$('#imagecopy').disabled=true;if(S.mode=='image')draw();
  const url=URL.createObjectURL(file),img=new Image();
  img.onload=()=>{URL.revokeObjectURL(url);try{
-   activeImage=img;imageEquation=imageExpression(img);$('#imagetxt').value=cf(imageEquation);
+   activeImage=img;imageEquation=imageExpression(img);$('#imagetxt').value=cfImage(imageEquation);
    $('#imageinfo').textContent=`· ${$('#imagetxt').value.length.toLocaleString()} characters`;$('#imagecopy').disabled=false;
    if(S.mode=='image')draw()
   }catch(e){activeImage=null;imageEquation='';$('#imagetxt').value='';$('#imageinfo').textContent='';$('#imagecopy').disabled=true;if(S.mode=='image')draw();console.error('Image processing failed',e);toast(`Image processing failed: ${e.message}`)}}
  img.onerror=()=>{URL.revokeObjectURL(url);$('#imageinfo').textContent='';toast('Could not load this image')};img.src=url
 };
-$('#imagecopy').onclick=()=>imageEquation&&copy(cf(imageEquation),'Image equation copied');
+$('#imagecopy').onclick=()=>imageEquation&&copy(cfImage(imageEquation),'Image equation copied');
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='z'){e.preventDefault();$('#undo').click()}});
 setMode('paint');
 render();
