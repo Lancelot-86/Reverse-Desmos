@@ -61,7 +61,7 @@ aside{background:var(--pn);border-left:1px solid var(--ln);display:flex;flex-dir
 <div class="ah"><b>Equations <span id="cnt" style="color:var(--mu);font-weight:400"></span></b><span><button id="comb">Combine into 1</button> <button class="p" id="copyall">Copy all</button></span></div>
 <div id="combbox" hidden><textarea id="combtxt" readonly></textarea><div class="meta" style="justify-content:space-between"><span id="combinfo"></span><button id="combcopy">Copy</button></div><div class="meta">Paste into one Desmos line. Its parameter t runs 0 to 1 by default, which covers every piece.</div></div>
 <div id="list"></div></div>
-<div id="imageout" hidden><b>Image equation <span id="imageinfo" class="image-note"></span></b><textarea id="imagetxt" readonly placeholder="Upload an image to generate one Desmos equation."></textarea><div class="image-note">Monochrome dither · 128×128 sampling · centered on the same 1000×1000 grid (−500 to 500).</div></div>
+<div id="imageout" hidden><b>Image equation <span id="imageinfo" class="image-note"></span></b><textarea id="imagetxt" readonly placeholder="Upload an image to generate one Desmos equation."></textarea><div class="image-note">Monochrome dither · 100×100 sampling · centered on the same 1000×1000 grid (−500 to 500).</div></div>
 </aside>
 </main><div id="toast"></div>
 <script>
@@ -242,12 +242,12 @@ $('#fit').onchange=e=>{S.fit=e.target.checked;draw()};
 $('#grid').onchange=e=>{S.grid=e.target.checked;draw()};
 $('#ctr').onchange=e=>{S.center=e.target.checked;render()};
 $('#cfm').onchange=e=>{S.plain=e.target.value=='p';if(!$('#combbox').hidden)combine();if(imageEquation){$('#imagetxt').value=cfImage(imageEquation);$('#imageinfo').textContent=`· ${$('#imagetxt').value.length.toLocaleString()} characters`}toast(S.plain?'Copying plain text':'Copying Desmos LaTeX')};
-const imageGrid=128;
+const imageGrid=100;
 const cfImage=t=>{
  if(S.plain)return t;
  const list=t.match(/\{\d+(?:,\d+)*\}/);
  let out=ltx(t);
- if(list)out=out.replace(ltx(list[0]),`\\left[${list[0].slice(1,-1)}\\right]`);
+ if(list)out=out.split(ltx(list[0])).join(`\\left[${list[0].slice(1,-1)}\\right]`);
  return out
 };
 function imageExpression(img){
@@ -260,8 +260,9 @@ function imageExpression(img){
   const i=(row*imageGrid+col)*4,luma=(.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2])/255;
   bits.push(1-luma>(bayer[(row%4)*4+col%4]+.5)/16?1:0)}
  const packed=[];for(let i=0;i<bits.length;i+=40){let value=0;for(let j=0;j<40&&i+j<bits.length;j++)value+=bits[i+j]*2**j;packed.push(value)}
- const n='n',data=`{${packed.join(',')}}`,idx=`floor(${n}/40)+1`,bit=`mod(floor(${data}[${idx}]/2^mod(${n},40)),2)`;
- return`sequence({${bit}=1:(-500+(mod(${n},${imageGrid})+0.5)*${1000/imageGrid},500-(floor(${n}/${imageGrid})+0.5)*${1000/imageGrid})},${n},0,${bits.length-1})`
+ const n='n',data=`{${packed.join(',')}}`,idx=`floor(${n}/40)+1`,bit=`mod(floor(${data}[${idx}]/2^mod(${n},40)),2)`,
+  px=`-500+(mod(${n},${imageGrid})+0.5)*${1000/imageGrid}`,py=`500-(floor(${n}/${imageGrid})+0.5)*${1000/imageGrid}`,off=550;
+ return`sequence((${off}+${bit}*(${px}-${off}),${off}+${bit}*(${py}-${off})),${n},0,${bits.length-1})`
 }
 function setMode(mode){
  S.mode=mode;const image=mode=='image';
