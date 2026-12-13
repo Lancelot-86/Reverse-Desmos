@@ -14,6 +14,11 @@ button{font:inherit;color:var(--fg);background:var(--cd);border:1px solid var(--
 button:hover{border-color:var(--ac)}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
 label{display:flex;align-items:center;gap:6px;color:var(--mu);font-size:13px;white-space:nowrap}
 input[type=range]{width:90px}select{font:inherit;color:var(--fg);background:var(--cd);border:1px solid var(--ln);border-radius:6px;padding:2px 4px}#combbox{padding:10px;border-bottom:1px solid var(--ln)}#combbox[hidden]{display:none}#combtxt{width:100%;height:90px;font:11px/1.4 ui-monospace,Menlo,monospace;background:var(--cd);color:var(--fg);border:1px solid var(--ln);border-radius:6px;padding:6px;resize:vertical}
+.tabs{display:flex;gap:6px}.tabs button{border-radius:7px}.mode-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.mode-tools[hidden],#paintout[hidden],#imageout[hidden]{display:none}
+#paintout{display:flex;flex-direction:column;min-height:0;flex:1}
+#imageout{padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
+#imageout textarea{width:100%;min-height:180px;flex:1;resize:vertical;font:11px/1.4 ui-monospace,Menlo,monospace;background:var(--cd);color:var(--fg);border:1px solid var(--ln);border-radius:6px;padding:8px}
+.image-note{font-size:12px;color:var(--mu)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px}
 #stage{container-type:size;display:grid;place-items:center;padding:14px;min-height:0;position:relative}
 .wrap{width:min(100cqw,100cqh);height:min(100cqw,100cqh);position:relative}
@@ -35,19 +40,29 @@ aside{background:var(--pn);border-left:1px solid var(--ln);display:flex;flex-dir
 </style></head><body>
 <header>
 <h1>Reverse Desmos<small>Draw on the canvas – the math appears on the right</small></h1>
+<nav class="tabs" aria-label="Creation mode"><button id="painttab" class="p" aria-pressed="true">Paint</button><button id="imagetab" aria-pressed="false">Image</button></nav>
 <div class="tools">
+<div id="painttools" class="mode-tools">
 <button id="undo">↶ Undo</button><button id="clear">Clear</button>
 <label>Tolerance <input id="tol" type="range" min="1" max="15" value="4"><span id="tv">4px</span></label>
 <label><input id="fit" type="checkbox" checked>Show fitted</label>
 <label><input id="grid" type="checkbox" checked>Grid</label>
 <label><input id="ctr" type="checkbox" checked>Desmos coords</label>
+</div>
+<div id="imagetools" class="mode-tools" hidden>
+<label for="imagefile">Upload image</label><input id="imagefile" type="file" accept="image/*">
+<button id="imagecopy" class="p" disabled>Copy image equation</button>
+</div>
 <label>Copy as <select id="cfm"><option value="l">Desmos LaTeX</option><option value="p">Plain text</option></select></label>
 </div></header>
 <main>
 <div id="stage"><div class="wrap"><canvas id="cv"></canvas><div id="pos">x 0, y 0</div></div></div>
-<aside><div class="ah"><b>Equations <span id="cnt" style="color:var(--mu);font-weight:400"></span></b><span><button id="comb">Combine into 1</button> <button class="p" id="copyall">Copy all</button></span></div>
+<aside><div id="paintout">
+<div class="ah"><b>Equations <span id="cnt" style="color:var(--mu);font-weight:400"></span></b><span><button id="comb">Combine into 1</button> <button class="p" id="copyall">Copy all</button></span></div>
 <div id="combbox" hidden><textarea id="combtxt" readonly></textarea><div class="meta" style="justify-content:space-between"><span id="combinfo"></span><button id="combcopy">Copy</button></div><div class="meta">Paste into one Desmos line. Its parameter t runs 0 to 1 by default, which covers every piece.</div></div>
-<div id="list"></div></aside>
+<div id="list"></div></div>
+<div id="imageout" hidden><b>Image equation <span id="imageinfo" class="image-note"></span></b><textarea id="imagetxt" readonly placeholder="Upload an image to generate one Desmos equation."></textarea><div class="image-note">Monochrome dither · 128×128 sampling · centered on the same 1000×1000 grid (−500 to 500).</div></div>
+</aside>
 </main><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s),cv=$('#cv'),ctx=cv.getContext('2d');
@@ -163,7 +178,7 @@ function pretty(t){const i=t.indexOf(' {'),m=i<0?t:t.slice(0,i),d=i<0?'':t.slice
  const v=s=>s.replace(/<=/g,' ≤ ').replace(/cos|sin/g,'§$&¶').replace(/[xyt]/g,'<i>$&</i>').replace(/§(.*?)¶/g,'<span class="fn">$1</span>');
  return v(m).replace(/\^(\d+|\([^()]*\))/g,(_,e)=>`<sup>${e.replace(/^\(|\)$/g,'')}</sup>`).replace(/,/g,', ').replace(/-/g,'−')+(d?`<span class="dm">${v(d)}</span>`:'')}
 /* ---- copy format ---- */
-const ltx=t=>t.replace(/<=/g,'\\le ').replace(/\{/g,'\\left\\{').replace(/\}/g,'\\right\\}').replace(/\^(\d)/g,'^{$1}').replace(/\(/g,'\\left(').replace(/\)/g,'\\right)').replace(/cos|sin/g,'\\$&').replace(/pi/g,'\\pi '),cf=t=>S.plain?t:ltx(t);
+const ltx=t=>t.replace(/<=/g,'\\le ').replace(/\{/g,'\\left\\{').replace(/\}/g,'\\right\\}').replace(/\^(\d)/g,'^{$1}').replace(/\(/g,'\\left(').replace(/\)/g,'\\right)').replace(/cos|sin/g,'\\$&').replace(/pi/g,'\\pi ').replace(/\b(sequence|floor|mod)\b/g,'\\operatorname{$1}'),cf=t=>S.plain?t:ltx(t);
 /* ---- combine everything into ONE parametric equation ---- */
 let npieces=0;
 function split(t){
@@ -195,7 +210,10 @@ function drawItem(it){ctx.beginPath();
 function grid(){ctx.lineWidth=1;ctx.font='10px sans-serif';ctx.fillStyle='#888';
  for(let i=0;i<=1000;i+=50){ctx.strokeStyle=i==500?'#888':i%100?'#f0f0f0':'#ddd';ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,1000);ctx.moveTo(0,i);ctx.lineTo(1000,i);ctx.stroke();
   if(i%100==0&&i!=500){const[a]=P(i,0),[,b]=P(0,i);ctx.fillText(a,i+2,S.center?512:10);ctx.fillText(b,S.center?504:2,i-2)}}}
-function draw(){ctx.fillStyle='#fff';ctx.fillRect(0,0,1000,1000);if(S.grid)grid();
+let activeImage=null,imageEquation='';
+function draw(){ctx.fillStyle='#fff';ctx.fillRect(0,0,1000,1000);
+ if(S.mode=='image'){if(activeImage){const scale=Math.min(1000/activeImage.naturalWidth,1000/activeImage.naturalHeight),w=activeImage.naturalWidth*scale,h=activeImage.naturalHeight*scale;ctx.drawImage(activeImage,(1000-w)/2,(1000-h)/2,w,h)}return}
+ if(S.grid)grid();
  const path=s=>S.fit?s.items.forEach(drawItem):pline(s.raw);
  strokes.forEach((s,i)=>{ctx.strokeStyle=s.col;if(i==S.hover){ctx.globalAlpha=.25;ctx.lineWidth=14;path(s);ctx.globalAlpha=1}ctx.lineWidth=3;path(s)});
  if(cur){ctx.strokeStyle=COL[n%6];ctx.lineWidth=3;pline(cur)}}
@@ -205,7 +223,7 @@ function render(){const tot=strokes.reduce((s,k)=>s+k.items.length,0);$('#cnt').
  draw()}
 /* ---- interaction ---- */
 const pt=e=>{const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(1000,(e.clientX-r.left)/r.width*1000)),Math.max(0,Math.min(1000,(e.clientY-r.top)/r.height*1000))]};
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);cur=[pt(e)];draw()});
+cv.addEventListener('pointerdown',e=>{if(S.mode!='paint')return;cv.setPointerCapture(e.pointerId);cur=[pt(e)];draw()});
 cv.addEventListener('pointermove',e=>{const p=pt(e),[a,b]=P(...p);$('#pos').textContent=`x ${Math.round(a)}, y ${Math.round(b)}`;
  if(!cur)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(q=>{const z=pt(q),l=cur[cur.length-1];if(V.len(V.sub(z,l))>1.2)cur.push(z)});draw()});
 const end=()=>{if(!cur)return;const raw=cur;cur=null;n++;strokes.push({id:n,col:COL[(n-1)%6],raw,items:process(raw)});render();$('#list').scrollTop=1e9};
@@ -223,7 +241,42 @@ $('#tol').oninput=e=>{S.tol=+e.target.value;$('#tv').textContent=S.tol+'px';stro
 $('#fit').onchange=e=>{S.fit=e.target.checked;draw()};
 $('#grid').onchange=e=>{S.grid=e.target.checked;draw()};
 $('#ctr').onchange=e=>{S.center=e.target.checked;render()};
-$('#cfm').onchange=e=>{S.plain=e.target.value=='p';if(!$('#combbox').hidden)combine();toast(S.plain?'Copying plain text':'Copying Desmos LaTeX')};
+$('#cfm').onchange=e=>{S.plain=e.target.value=='p';if(!$('#combbox').hidden)combine();if(imageEquation){$('#imagetxt').value=cf(imageEquation);$('#imageinfo').textContent=`· ${$('#imagetxt').value.length.toLocaleString()} characters`}toast(S.plain?'Copying plain text':'Copying Desmos LaTeX')};
+const imageGrid=128;
+function imageExpression(img){
+ const c=document.createElement('canvas');c.width=c.height=imageGrid;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,imageGrid,imageGrid);
+ const scale=Math.min(imageGrid/img.naturalWidth,imageGrid/img.naturalHeight),w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+ x.drawImage(img,(imageGrid-w)/2,(imageGrid-h)/2,w,h);
+ const pixels=x.getImageData(0,0,imageGrid,imageGrid).data,bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],bits=[];
+ for(let row=0;row<imageGrid;row++)for(let col=0;col<imageGrid;col++){
+  const i=(row*imageGrid+col)*4,luma=(.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2])/255;
+  bits.push(1-luma>(bayer[(row%4)*4+col%4]+.5)/16?1:0)}
+ const packed=[];for(let i=0;i<bits.length;i+=40){let value=0;for(let j=0;j<40&&i+j<bits.length;j++)value+=bits[i+j]*2**j;packed.push(value)}
+ const n='n',data=`{${packed.join(',')}}`,idx=`floor(${n}/40)+1`,bit=`mod(floor(${data}[${idx}]/2^mod(${n},40)),2)`;
+ return`sequence({${bit}=1:(-500+(mod(${n},${imageGrid})+0.5)*${1000/imageGrid},500-(floor(${n}/${imageGrid})+0.5)*${1000/imageGrid})},${n},0,${bits.length-1})`
+}
+function setMode(mode){
+ S.mode=mode;const image=mode=='image';
+ $('#painttools').hidden=image;$('#imagetools').hidden=!image;$('#paintout').hidden=image;$('#imageout').hidden=!image;
+ $('#painttab').classList.toggle('p',!image);$('#imagetab').classList.toggle('p',image);
+ $('#painttab').setAttribute('aria-pressed',String(!image));$('#imagetab').setAttribute('aria-pressed',String(image));
+ $('#pos').hidden=image;draw()}
+$('#painttab').onclick=()=>setMode('paint');$('#imagetab').onclick=()=>setMode('image');
+$('#imagefile').onchange=()=>{
+ const file=$('#imagefile').files[0];if(!file)return;
+ if(!file.type.startsWith('image/')){toast('Choose an image file');return}
+ activeImage=null;imageEquation='';$('#imagetxt').value='';$('#imageinfo').textContent='· Processing…';$('#imagecopy').disabled=true;if(S.mode=='image')draw();
+ const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{URL.revokeObjectURL(url);try{
+   activeImage=img;imageEquation=imageExpression(img);$('#imagetxt').value=cf(imageEquation);
+   $('#imageinfo').textContent=`· ${$('#imagetxt').value.length.toLocaleString()} characters`;$('#imagecopy').disabled=false;
+   if(S.mode=='image')draw()
+  }catch(e){activeImage=null;imageEquation='';$('#imagetxt').value='';$('#imageinfo').textContent='';$('#imagecopy').disabled=true;if(S.mode=='image')draw();console.error('Image processing failed',e);toast(`Image processing failed: ${e.message}`)}}
+ img.onerror=()=>{URL.revokeObjectURL(url);$('#imageinfo').textContent='';toast('Could not load this image')};img.src=url
+};
+$('#imagecopy').onclick=()=>imageEquation&&copy(cf(imageEquation),'Image equation copied');
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='z'){e.preventDefault();$('#undo').click()}});
+setMode('paint');
 render();
 </script></body></html>
