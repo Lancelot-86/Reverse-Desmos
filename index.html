@@ -178,7 +178,7 @@ function pretty(t){const i=t.indexOf(' {'),m=i<0?t:t.slice(0,i),d=i<0?'':t.slice
  const v=s=>s.replace(/<=/g,' ≤ ').replace(/cos|sin/g,'§$&¶').replace(/[xyt]/g,'<i>$&</i>').replace(/§(.*?)¶/g,'<span class="fn">$1</span>');
  return v(m).replace(/\^(\d+|\([^()]*\))/g,(_,e)=>`<sup>${e.replace(/^\(|\)$/g,'')}</sup>`).replace(/,/g,', ').replace(/-/g,'−')+(d?`<span class="dm">${v(d)}</span>`:'')}
 /* ---- copy format ---- */
-const ltx=t=>t.replace(/<=/g,'\\le ').replace(/\{/g,'\\left\\{').replace(/\}/g,'\\right\\}').replace(/\^(\d)/g,'^{$1}').replace(/\(/g,'\\left(').replace(/\)/g,'\\right)').replace(/cos|sin/g,'\\$&').replace(/pi/g,'\\pi ').replace(/\b(sequence|floor|mod)\b/g,'\\operatorname{$1}'),cf=t=>S.plain?t:ltx(t);
+const ltx=t=>t.replace(/<=/g,'\\le ').replace(/\{/g,'\\left\\{').replace(/\}/g,'\\right\\}').replace(/\^(\d)/g,'^{$1}').replace(/\(/g,'\\left(').replace(/\)/g,'\\right)').replace(/cos|sin/g,'\\$&').replace(/pi/g,'\\pi ').replace(/\b(sequence|floor)\b/g,'\\operatorname{$1}'),cf=t=>S.plain?t:ltx(t);
 /* ---- combine everything into ONE parametric equation ---- */
 let npieces=0;
 function split(t){
@@ -259,9 +259,10 @@ function imageExpression(img){
  for(let row=0;row<imageGrid;row++)for(let col=0;col<imageGrid;col++){
   const i=(row*imageGrid+col)*4,luma=(.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2])/255;
   bits.push(1-luma>(bayer[(row%4)*4+col%4]+.5)/16?1:0)}
- const packed=[];for(let i=0;i<bits.length;i+=40){let value=0;for(let j=0;j<40&&i+j<bits.length;j++)value+=bits[i+j]*2**j;packed.push(value)}
- const n='n',data=`{${packed.join(',')}}`,idx=`floor(${n}/40)+1`,bit=`mod(floor(${data}[${idx}]/2^mod(${n},40)),2)`,
-  px=`-500+(mod(${n},${imageGrid})+0.5)*${1000/imageGrid}`,py=`500-(floor(${n}/${imageGrid})+0.5)*${1000/imageGrid}`,off=550;
+ const packBits=16,packed=[];for(let i=0;i<bits.length;i+=packBits){let value=0;for(let j=0;j<packBits&&i+j<bits.length;j++)value+=bits[i+j]*2**j;packed.push(value)}
+ const n='n',data=`{${packed.join(',')}}`,group=`floor(${n}/${packBits})`,shift=`${n}-${packBits}*${group}`,value=`${data}[${group}+1]`,
+  bit=`(1-cos(pi*floor(${value}/2^(${shift}))))/2`,
+  px=`-500+(${n}-${imageGrid}*floor(${n}/${imageGrid})+0.5)*${1000/imageGrid}`,py=`500-(floor(${n}/${imageGrid})+0.5)*${1000/imageGrid}`,off=550;
  return`sequence((${off}+${bit}*(${px}-${off}),${off}+${bit}*(${py}-${off})),${n},0,${bits.length-1})`
 }
 function setMode(mode){
